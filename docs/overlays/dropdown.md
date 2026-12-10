@@ -6,7 +6,7 @@ weight: 5
 icon: square-chevron-down
 ---
 
-A contextual menu. Unlike [`.modal`](../modal/) and [`.drawer`](../drawer/), it is not a panel: it is absolutely positioned against its trigger, stays out of the top layer, and has a tighter JavaScript contract because it animates in both directions.
+A contextual menu. Unlike [`.modal`](../modal/) and [`.drawer`](../drawer/), it is not a panel: it is positioned against its trigger, stays out of the top layer, and has a tighter JavaScript contract because it animates in both directions.
 
 ```html
 <div class="dropdown">
@@ -23,9 +23,9 @@ A contextual menu. Unlike [`.modal`](../modal/) and [`.drawer`](../drawer/), it 
 
 | Class | Role |
 | --- | --- |
-| `.dropdown` | The positioning context, `inline-flex` and `position: relative` |
+| `.dropdown` | The positioning context, `inline-flex` and `position: relative`, and the anchor of its menu |
 | `.dropdown-toggle` | The trigger, styled: transparent, with a chevron on `::after` |
-| `.dropdown-menu` | The menu panel, absolutely positioned under the trigger |
+| `.dropdown-menu` | The menu panel, under the trigger (see [Staying on screen](#staying-on-screen)) |
 
 The trigger needs **both** `.dropdown-toggle` for the styling and `.js-dropdown-toggle` for the script. They are separate on purpose, so a trigger can be a `.btn`, a [`.btn-share`](../../buttons/btn-share/) or a plain button and still be found by the same script.
 
@@ -86,10 +86,34 @@ The rule never applies when a script runs, so it cannot fight the script's own s
 <ul class="dropdown-menu dropdown-menu-end">...</ul>
 ```
 
+## Staying on screen
+
+Where the browser supports CSS anchor positioning (`anchor-scope` and `position-try-fallbacks`: Chrome 131, Firefox 147, Safari 26), the open menu is tied to its `.dropdown` and the browser keeps it on screen. When the side it is aligned on would run off an edge of the viewport, it opens from the other side of its trigger. When there is no room below, it opens above.
+
+```css
+.dropdown-menu:is(.showing, .show, .hiding) {
+  position: fixed;
+  position-anchor: --dropdown;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+}
+```
+
+A few choices follow from how the browser picks a position:
+
+- **The open menu is fixed.** The browser only tries another position when the menu overflows its containing block. The `.dropdown` keeps `position: relative` for the toggle's `::before`, so an absolute menu would be measured against the dropdown, never against the screen. A fixed one is measured against the viewport, **unless an ancestor has a `transform`, a `translate` or a `filter`**: that ancestor becomes its containing block, and the menu turns at the ancestor's edges instead. An animation that comes to rest should end on `translate: none`, not `0 0`.
+- **Only an open menu is anchored.** A box keeps the position it last fitted until it overflows again. A menu anchored all the time would keep the side it took at an earlier scroll position, and could open above its trigger with room below it. Anchored at each opening, it starts again from its own side.
+- **The block-axis flips are needed for the inline one.** A position that overflows at the bottom is rejected as a whole, so without `flip-block` a menu low in the viewport could not change sides either.
+- **Each dropdown is its own anchor scope.** Every `.dropdown` names itself `--dropdown`, and `anchor-scope` keeps each menu on its own.
+
+A rule that moves the menu with `inset-inline-*` should set `position-area` along with it. `.dropdown-menu-end` does: `block-end span-inline-start`, so its `inset-inline-end: 0` holds the menu on the trigger's end.
+
+Without support, and with scripting off, the menu stays absolute under its trigger. Keeping it on screen is then the script's job, if it wants to. A script can tell the two cases apart from the computed `position` of the open menu: `absolute` means the browser does not place it.
+
 ## Inside a navigation
 
 [`.nav`](../../navigation/nav/) restyles `.dropdown-toggle` to take the navigation's own text colour, so a dropdown in a header menu matches the links beside it without a variant class.
 
 ## It uses `z-index`, not the top layer
 
-`.dropdown-menu` is positioned with `z-index: var(--dropdown-z-index)` inside its own stacking context. Unlike a panel, it can therefore be clipped by an ancestor with `overflow: hidden` or trapped under a sticky header. If that happens, the fix is the ancestor's overflow, not a higher `z-index`.
+`.dropdown-menu` is positioned with `z-index: var(--dropdown-z-index)` inside its own stacking context. Unlike a panel, it can therefore be trapped under a sticky header, and, while it is absolute, clipped by an ancestor with `overflow: hidden`. A fixed menu escapes that clipping, unless the ancestor is also its containing block. If that happens, the fix is the ancestor's overflow, not a higher `z-index`.

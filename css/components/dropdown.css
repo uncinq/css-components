@@ -13,6 +13,11 @@
  * Without JavaScript (scripting: none), the menu opens on hover and on
  * keyboard focus within the .dropdown instead, so its links stay reachable.
  *
+ * Placement: under its .dropdown, from its start edge, or from its end edge
+ * with .dropdown-menu-end. Where CSS anchor positioning is supported, the
+ * browser turns the open menu to the other side when it would run off the
+ * screen (see "Placement, native" below); elsewhere the script does.
+ *
  * Expected HTML:
  *   <div class="dropdown">
  *     <button class="js-dropdown-toggle" aria-expanded="false">Label</button>
@@ -177,5 +182,58 @@
   .dropdown-menu-end {
     inset-inline-start: auto;
     inset-inline-end: 0;
+  }
+
+  /* ── Placement, native ───────────────────────────────────────────────
+   * The menu is tied to its .dropdown by CSS anchor positioning, and the
+   * browser keeps it on screen: it opens on the other side of its trigger
+   * when its own side would run off an edge of the viewport, and above the
+   * trigger when there is no room below.
+   *
+   * The menu is fixed, not absolute: position-try-fallbacks only turns a box
+   * that overflows its containing block, and the .dropdown keeps
+   * position: relative (the toggle's ::before covers it), so an absolute
+   * menu would be measured against the dropdown, never against the screen.
+   * A fixed one is measured against the viewport, unless an ancestor has a
+   * transform, a translate or a filter: that ancestor then takes its place.
+   *
+   * The block-axis flips are not decoration. An option that overflows at the
+   * bottom is rejected whole, so a menu low in the viewport could not turn
+   * on the inline axis either without them.
+   *
+   * Only an open menu is placed this way (the classes the script sets). A box
+   * keeps the option it last fitted until it overflows again: anchored all
+   * along, a hidden menu would keep the side it took at some earlier scroll
+   * position, and open above its trigger with room below it. Anchored at
+   * each opening, it starts again from the first option.
+   *
+   * anchor-scope: every dropdown of the page names itself --dropdown, and
+   * each menu finds its own.
+   *
+   * Without support, and without JavaScript, the menu stays absolute; the
+   * script moves it where it can, and skips a fixed menu.
+   */
+
+  @supports (anchor-scope: all) and (position-try-fallbacks: flip-inline) {
+    .dropdown {
+      anchor-name: --dropdown;
+      anchor-scope: --dropdown;
+    }
+
+    .dropdown-menu:is(.showing, .show, .hiding) {
+      position: fixed;
+      position-anchor: --dropdown;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+      top: auto;
+
+      /* The area runs from the start of the screen to the end of the
+         dropdown, and inset-inline-end: 0 (above) holds the menu on that
+         end. flip-inline swaps both: turned, the menu starts where the
+         dropdown starts. */
+      &.dropdown-menu-end {
+        position-area: block-end span-inline-start;
+      }
+    }
   }
 }
