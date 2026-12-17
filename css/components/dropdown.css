@@ -3,9 +3,10 @@
  * .dropdown — contextual menu, vanilla JS driven.
  *
  * JS (components/dropdown.js) manages classes on .dropdown-menu:
- *   .showing  — open transition starting
- *   .show     — fully open
- *   .hiding   — close transition starting
+ *   .showing      — open transition starting
+ *   .show         — fully open
+ *   .hiding       — close transition starting
+ *   .is-contained — optional: not anchored, see "Placement, native" below
  *   aria-expanded on .js-dropdown-toggle
  *
  * Trigger:  .js-dropdown-toggle (nextElementSibling must be .dropdown-menu)
@@ -194,8 +195,18 @@
    * that overflows its containing block, and the .dropdown keeps
    * position: relative (the toggle's ::before covers it), so an absolute
    * menu would be measured against the dropdown, never against the screen.
-   * A fixed one is measured against the viewport, unless an ancestor has a
-   * transform, a translate or a filter: that ancestor then takes its place.
+   * A fixed one is measured against the viewport, unless an ancestor is the
+   * containing block of fixed boxes: a transform, translate, rotate, scale,
+   * perspective, filter or backdrop-filter, contain: layout or paint (strict,
+   * content), or will-change on one of these (container-type does not: it
+   * leaves the viewport as the containing block). That ancestor then takes the viewport's place: the menu turns at
+   * its edges, and is squeezed into it when it is a strip, a header with
+   * contain: layout for instance.
+   *
+   * .is-contained, set by the script at each opening when the menu's
+   * containing block is not the viewport, keeps the menu out of this: it
+   * stays absolute under its trigger, as without support, and the script
+   * places it. Through :where(), so the rule keeps its specificity.
    *
    * The block-axis flips are not decoration. An option that overflows at the
    * bottom is rejected whole, so a menu low in the viewport could not turn
@@ -220,7 +231,7 @@
       anchor-scope: --dropdown;
     }
 
-    .dropdown-menu:is(.showing, .show, .hiding) {
+    .dropdown-menu:is(.showing, .show, .hiding):not(:where(.is-contained)) {
       position: fixed;
       position-anchor: --dropdown;
       position-area: block-end span-inline-end;
